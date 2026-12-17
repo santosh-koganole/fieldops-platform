@@ -5,8 +5,10 @@ out/
 release/
 build/
 .expo/
-android/
-ios/
+# Expo generates its native folders (prebuild), so they are not committed.
+# Capacitor's android/ is source code and IS committed (it has its own .gitignore for build output).
+apps/mobile-rn/android/
+apps/mobile-rn/ios/
 *.log
 .env
 .env.*

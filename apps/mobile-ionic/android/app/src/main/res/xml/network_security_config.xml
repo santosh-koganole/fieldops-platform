@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android blocks plain HTTP by default. Dev only: allow it for the local mock API, and nothing else.
+  10.0.2.2 = the emulator's address for your PC. For a physical phone, add your PC's Wi-Fi IP here.
+  A production build talks to an HTTPS API and needs no cleartext exceptions.
+-->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">10.0.2.2</domain>
+        <domain includeSubdomains="false">localhost</domain>
+    </domain-config>
+</network-security-config>
