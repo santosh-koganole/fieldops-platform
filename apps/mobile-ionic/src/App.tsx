@@ -4,6 +4,7 @@ import { Navigate, Route } from 'react-router-dom';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import DashboardPage from './pages/DashboardPage';
 import LoginPage from './pages/LoginPage';
+import MapPage from './pages/MapPage';
 import TaskDetailPage from './pages/TaskDetailPage';
 import TaskListPage from './pages/TaskListPage';
 
@@ -32,6 +33,7 @@ function AppRoutes() {
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/tasks" element={<TaskListPage />} />
           <Route path="/tasks/:id" element={<TaskDetailPage />} />
+          <Route path="/map" element={<MapPage />} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </IonRouterOutlet>
       ) : (

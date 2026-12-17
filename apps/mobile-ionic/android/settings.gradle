@@ -1,3 +1,9 @@
+plugins {
+    // Capacitor camera/geolocation compile with jvmToolchain(21). Android Studio bundles JDK 25,
+    // and Gradle won't substitute versions, so this lets Gradle download JDK 21 once into ~/.gradle/jdks.
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+
 include ':app'
 
 apply from: 'capacitor.settings.gradle'

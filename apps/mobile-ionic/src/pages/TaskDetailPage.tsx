@@ -1,5 +1,14 @@
 import { toApiError } from '@fieldops/api-client';
-import { ALLOWED_TRANSITIONS, hasStatusPermission, isOverdue, isTerminalStatus, STATUS_LABEL } from '@fieldops/business-logic';
+import {
+  ALLOWED_TRANSITIONS,
+  formatDistance,
+  hasStatusPermission,
+  haversineKm,
+  isOnSite,
+  isOverdue,
+  isTerminalStatus,
+  STATUS_LABEL,
+} from '@fieldops/business-logic';
 import type { Task, User } from '@fieldops/shared-types';
 import {
   IonBackButton,
@@ -8,6 +17,7 @@ import {
   IonButtons,
   IonContent,
   IonHeader,
+  IonIcon,
   IonItem,
   IonLabel,
   IonList,
@@ -20,13 +30,18 @@ import {
   useIonAlert,
   useIonToast,
 } from '@ionic/react';
+import { cameraOutline, navigateOutline } from 'ionicons/icons';
 import { useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useCurrentUser } from '../auth/AuthContext';
 import { PriorityBadge, STATUS_COLOR, StatusBadge } from '../components/badges';
 import { ErrorState } from '../components/ErrorState';
+import { RemoteImage } from '../components/RemoteImage';
+import { config } from '../config';
 import { useApi } from '../hooks/useApi';
+import { useCurrentLocation } from '../hooks/useCurrentLocation';
 import { api } from '../services/api';
+import { capturePhoto } from '../services/device';
 import { formatDateTime } from '../utils/format';
 
 export default function TaskDetailPage() {
@@ -40,6 +55,7 @@ export default function TaskDetailPage() {
   const [saving, setSaving] = useState(false);
   const [presentToast] = useIonToast();
   const [presentAlert] = useIonAlert();
+  const { location: me, locate } = useCurrentLocation();
 
   const technicians = useMemo(() => (users ?? []).filter((u) => u.role === 'technician'), [users]);
 
@@ -73,6 +89,25 @@ export default function TaskDetailPage() {
     } finally {
       setSaving(false);
     }
+  }
+
+  async function handleTakePhoto(t: Task) {
+    let photo;
+    try {
+      photo = await capturePhoto();
+    } catch (e) {
+      void presentToast({ message: e instanceof Error ? e.message : String(e), duration: 2500, color: 'danger' });
+      return;
+    }
+    if (!photo) return; // user cancelled
+
+    // Tag with a fresh GPS fix as proof of work. A missing fix must not block the upload.
+    const fix = await locate();
+    const location = fix ? { latitude: fix.latitude, longitude: fix.longitude } : null;
+    await mutate(
+      () => api.tasks.addAttachment(t.id, { ...photo, capturedAt: new Date().toISOString(), location }),
+      location ? 'Photo uploaded' : 'Photo uploaded without location',
+    );
   }
 
   return (
@@ -109,7 +144,19 @@ export default function TaskDetailPage() {
                 <IonLabel>
                   <p>Address</p>
                   <h3>{task.location.address}</h3>
+                  {me && <p>{formatDistance(haversineKm(me, task.location))} from you</p>}
                 </IonLabel>
+                {/* Hands off to the Google Maps app (or browser) for turn-by-turn directions. */}
+                <IonButton
+                  slot="end"
+                  fill="outline"
+                  href={`https://www.google.com/maps/dir/?api=1&destination=${task.location.latitude},${task.location.longitude}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <IonIcon slot="start" icon={navigateOutline} />
+                  Navigate
+                </IonButton>
               </IonItem>
               <IonItem>
                 <IonLabel>
@@ -179,6 +226,32 @@ export default function TaskDetailPage() {
                   </IonSelect>
                 </IonItem>
               </IonList>
+            )}
+
+            <h3>Photos ({task.attachments.length})</h3>
+            {task.attachments.length > 0 && (
+              <div className="photo-grid">
+                {task.attachments.map((a) => (
+                  <figure key={a.id}>
+                    <RemoteImage src={config.serverOrigin + a.url} alt={a.note ?? 'Task photo'} />
+                    <figcaption>
+                      {formatDateTime(a.capturedAt)}
+                      <br />
+                      {a.location
+                        ? `${formatDistance(haversineKm(a.location, task.location))} from site${
+                            isOnSite(a.location, task.location) ? ' ✓ on site' : ''
+                          }`
+                        : 'No location'}
+                    </figcaption>
+                  </figure>
+                ))}
+              </div>
+            )}
+            {!isTerminalStatus(task.status) && (
+              <IonButton expand="block" fill="outline" disabled={saving} onClick={() => void handleTakePhoto(task)}>
+                <IonIcon slot="start" icon={cameraOutline} />
+                {saving ? 'Uploading…' : 'Take photo'}
+              </IonButton>
             )}
           </div>
         )}

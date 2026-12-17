@@ -18,7 +18,7 @@ import {
   IonTitle,
   IonToolbar,
 } from '@ionic/react';
-import { logOutOutline } from 'ionicons/icons';
+import { logOutOutline, mapOutline } from 'ionicons/icons';
 import { useAuth, useCurrentUser } from '../auth/AuthContext';
 import { PRIORITY_COLOR, STATUS_COLOR } from '../components/badges';
 import { BarChart, StatCard } from '../components/charts';
@@ -100,6 +100,10 @@ export default function DashboardPage() {
 
           <IonButton expand="block" routerLink="/tasks">
             View tasks
+          </IonButton>
+          <IonButton expand="block" fill="outline" routerLink="/map">
+            <IonIcon slot="start" icon={mapOutline} />
+            Map
           </IonButton>
         </div>
       </IonContent>

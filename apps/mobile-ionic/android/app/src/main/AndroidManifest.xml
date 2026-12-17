@@ -46,4 +46,16 @@
       A production API on a public HTTPS domain doesn't need it.
     -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+
+    <!--
+      @capacitor/geolocation: the user is asked at runtime (requestPermissions). They may grant
+      only "approximate" (coarse), which the app accepts.
+      No CAMERA permission: @capacitor/camera opens the system camera app via an intent.
+      Declaring CAMERA would actually force a runtime request before the intent may be used.
+    -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Don't hide the app on Play Store from devices without GPS or a camera. -->
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 </manifest>
