@@ -1,0 +1,16 @@
+node_modules/
+dist/
+dist-electron/
+release/
+build/
+.expo/
+android/
+ios/
+*.log
+.env
+.env.*
+!.env.example
+backend/mock-api/data/*.json
+!backend/mock-api/data/seed.json
+.DS_Store
+Thumbs.db
