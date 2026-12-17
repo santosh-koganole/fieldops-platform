@@ -10,7 +10,6 @@ ios/
 .env
 .env.*
 !.env.example
-backend/mock-api/data/*.json
-!backend/mock-api/data/seed.json
+backend/mock-api/data/
 .DS_Store
 Thumbs.db

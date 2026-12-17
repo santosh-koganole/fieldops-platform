@@ -11,6 +11,7 @@
     "node": ">=22.13.0"
   },
   "scripts": {
+    "dev:api": "npm run dev -w @fieldops/mock-api",
     "typecheck": "npm run typecheck --workspaces --if-present"
   },
   "devDependencies": {
