@@ -14,7 +14,8 @@
     "dev:api": "npm run dev -w @fieldops/mock-api",
     "dev:desktop": "npm run dev -w @fieldops/desktop-electron",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "dev:ionic": "npm run dev -w @fieldops/mobile-ionic"
+    "dev:ionic": "npm run dev -w @fieldops/mobile-ionic",
+    "dev:rn": "npm run start -w @fieldops/mobile-rn"
   },
   "devDependencies": {
     "typescript": "~6.0.3"

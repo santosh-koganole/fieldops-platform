@@ -1,0 +1,31 @@
+{
+  "expo": {
+    "name": "FieldOps RN",
+    "slug": "fieldops-rn",
+    "platforms": ["android", "ios"],
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "com.fieldops.rn"
+    },
+    "ios": {
+      "bundleIdentifier": "com.fieldops.rn"
+    },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "FieldOps uses the camera to attach proof-of-work photos to tasks."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "FieldOps uses your location to show how far you are from each job."
+        }
+      ]
+    ]
+  }
+}
