@@ -1,0 +1,31 @@
+{
+  "name": "@fieldops/desktop-electron",
+  "version": "0.1.0",
+  "private": true,
+  "description": "FieldOps desktop app for managers and technicians",
+  "author": "FieldOps",
+  "main": "./out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "preview": "electron-vite preview",
+    "typecheck": "tsc -p tsconfig.node.json && tsc -p tsconfig.json",
+    "dist:win": "npm run typecheck && electron-vite build && electron-builder --win"
+  },
+  "devDependencies": {
+    "@fieldops/api-client": "*",
+    "@fieldops/business-logic": "*",
+    "@fieldops/shared-types": "*",
+    "@types/node": "^26.0.0",
+    "@types/react": "~19.3.0",
+    "@types/react-dom": "~19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^45.8.1",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-router-dom": "^6.30.6",
+    "vite": "^8.4.4"
+  }
+}
