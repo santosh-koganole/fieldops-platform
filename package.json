@@ -12,7 +12,8 @@
   },
   "scripts": {
     "dev:api": "npm run dev -w @fieldops/mock-api",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "dev:ionic": "npm run dev -w @fieldops/mobile-ionic"
   },
   "devDependencies": {
     "typescript": "~6.0.3"

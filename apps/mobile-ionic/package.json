@@ -1,0 +1,32 @@
+{
+  "name": "@fieldops/mobile-ionic",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p tsconfig.json && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/preferences": "^9.0.2",
+    "@fieldops/api-client": "*",
+    "@fieldops/business-logic": "*",
+    "@fieldops/shared-types": "*",
+    "@ionic/react": "^9.1.1",
+    "@ionic/react-router": "^9.1.1",
+    "ionicons": "^8.1.1",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-router": "^6.30.6",
+    "react-router-dom": "^6.30.6"
+  },
+  "devDependencies": {
+    "@types/react": "~19.3.0",
+    "@types/react-dom": "~19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "vite": "^8.4.4"
+  }
+}
