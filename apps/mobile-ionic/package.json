@@ -11,6 +11,7 @@
     "build:android": "tsc -p tsconfig.json && vite build --mode android",
     "android:apk": "npm run build:android && cap sync android && node scripts/android.mjs build",
     "android:install": "node scripts/android.mjs install",
+    "android:run": "npm run build:android && node scripts/android.mjs run --target emulator-5554",
     "android:open": "cap open android"
   },
   "dependencies": {

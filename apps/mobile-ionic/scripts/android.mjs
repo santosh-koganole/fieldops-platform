@@ -1,8 +1,12 @@
 // Builds the debug APK and installs it on a running emulator/device, without manual JAVA_HOME setup.
 //   node scripts/android.mjs build    -> android/app/build/outputs/apk/debug/app-debug.apk
 //   node scripts/android.mjs install  -> adb install + launch the app
+//   node scripts/android.mjs run --target emulator-5554
+//        -> same as "npx cap run android --target emulator-5554" (sync, build, install, launch)
+//        List targets with: npx cap run android --list
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -38,9 +42,8 @@ function run(command, args, options = {}) {
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
 
-const action = process.argv[2];
-
-if (action === 'build') {
+/** Gradle needs both the JDK and the Android SDK location. */
+function gradleEnv() {
   if (!existsSync(androidDir)) {
     console.error('No android/ folder. Run "npx cap add android" in apps/mobile-ionic first.');
     process.exit(1);
@@ -50,8 +53,26 @@ if (action === 'build') {
     console.error('JAVA_HOME is not set and Android Studio\'s bundled JDK was not found.');
     process.exit(1);
   }
-  // Gradle needs both the JDK and the Android SDK location.
-  const env = { ...process.env, JAVA_HOME: javaHome, ANDROID_HOME: findSdk() };
+  return { ...process.env, JAVA_HOME: javaHome, ANDROID_HOME: findSdk() };
+}
+
+const adb = path.join(findSdk(), 'platform-tools', isWindows ? 'adb.exe' : 'adb');
+
+/**
+ * Dev convenience: grant Android 17's local-network permission so the app can reach the PC's API.
+ * (A real app would request it at runtime with an explanation; on older Android it doesn't exist.)
+ */
+function grantLocalNetwork(deviceArgs = []) {
+  const grant = spawnSync(adb, [...deviceArgs, 'shell', 'pm', 'grant', APP_ID, 'android.permission.ACCESS_LOCAL_NETWORK'], {
+    encoding: 'utf8',
+  });
+  if (grant.status !== 0) console.log('(ACCESS_LOCAL_NETWORK not granted: not needed on this Android version)');
+}
+
+const action = process.argv[2];
+
+if (action === 'build') {
+  const env = gradleEnv();
   // .bat files must be run through cmd.exe on Windows. Use the full path: cmd may be configured
   // not to search the current directory (NoDefaultCurrentDirectoryInExePath).
   if (isWindows) {
@@ -65,14 +86,17 @@ if (action === 'build') {
     console.error('APK not found. Run "npm run android:apk" first.');
     process.exit(1);
   }
-  const adb = path.join(findSdk(), 'platform-tools', isWindows ? 'adb.exe' : 'adb');
   run(adb, ['install', '-r', apkPath]); // -r: reinstall, keep app data
-  // Dev convenience: grant Android 17's local-network permission so the app can reach the PC's API.
-  // (A real app would request it at runtime with an explanation; on older Android it doesn't exist.)
-  const grant = spawnSync(adb, ['shell', 'pm', 'grant', APP_ID, 'android.permission.ACCESS_LOCAL_NETWORK'], { encoding: 'utf8' });
-  if (grant.status !== 0) console.log('(ACCESS_LOCAL_NETWORK not granted: not needed on this Android version)');
+  grantLocalNetwork();
   run(adb, ['shell', 'monkey', '-p', APP_ID, '-c', 'android.intent.category.LAUNCHER', '1']); // launch it
+} else if (action === 'run') {
+  const capArgs = process.argv.slice(3);
+  const capCli = path.join(path.dirname(createRequire(import.meta.url).resolve('@capacitor/cli/package.json')), 'bin', 'capacitor');
+  run(process.execPath, [capCli, 'run', 'android', ...capArgs], { cwd: appDir, env: gradleEnv() });
+  const target = capArgs[capArgs.indexOf('--target') + 1];
+  // Emulators/devices that are already running are listed by their adb serial.
+  grantLocalNetwork(capArgs.includes('--target') && /^emulator-\d+$/.test(target) ? ['-s', target] : []);
 } else {
-  console.error('Usage: node scripts/android.mjs build|install');
+  console.error('Usage: node scripts/android.mjs build|install|run [--target <id>]');
   process.exit(1);
 }

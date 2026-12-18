@@ -16,3 +16,5 @@ apps/mobile-rn/ios/
 backend/mock-api/data/
 .DS_Store
 Thumbs.db
+# Android Studio / IntelliJ settings
+.idea/
