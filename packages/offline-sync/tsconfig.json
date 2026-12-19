@@ -1,0 +1,8 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // For timers and the tests only. This package runs on phones, so src must not import node: modules.
+    "types": ["node"]
+  },
+  "include": ["src"]
+}

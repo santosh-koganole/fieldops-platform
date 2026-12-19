@@ -1,11 +1,13 @@
 import { filterTasks, isOverdue, STATUS_LABEL } from '@fieldops/business-logic';
+import { withPendingStatus } from '@fieldops/offline-sync';
 import { TASK_STATUSES, type Task, type TaskStatus } from '@fieldops/shared-types';
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ErrorState, PriorityBadge, StatusBadge, styles } from '../components/ui';
 import { useApi, useReloadOnFocus } from '../hooks/useApi';
 import type { ScreenProps } from '../navigation/types';
-import { api } from '../services/api';
+import { useOffline, useReloadOnSync, useSyncState } from '../offline/OfflineContext';
+import { SyncBanner } from '../offline/OfflineViews';
 import { colors } from '../theme';
 import { formatDateTime } from '../utils/format';
 
@@ -13,15 +15,22 @@ type StatusFilter = TaskStatus | 'all';
 const FILTERS: StatusFilter[] = ['all', ...TASK_STATUSES];
 
 export default function TaskListScreen({ navigation }: ScreenProps<'Tasks'>) {
-  const { data, error, loading, reload } = useApi(() => api.tasks.list(), []);
+  const offline = useOffline();
+  const { items: queued } = useSyncState();
+  const { data, error, loading, reload } = useApi(() => offline.loadTasks(), [offline]);
   useReloadOnFocus(reload);
+  useReloadOnSync(reload);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<StatusFilter>('all');
 
   // The same filterTasks() the server and the Ionic app use.
   const tasks = useMemo(
-    () => filterTasks(data?.items ?? [], { search, status: status === 'all' ? undefined : status }),
-    [data, search, status],
+    () =>
+      filterTasks((data?.data ?? []).map((t) => withPendingStatus(t, queued)), {
+        search,
+        status: status === 'all' ? undefined : status,
+      }),
+    [data, queued, search, status],
   );
 
   return (
@@ -45,6 +54,7 @@ export default function TaskListScreen({ navigation }: ScreenProps<'Tasks'>) {
             );
           })}
         </ScrollView>
+        <SyncBanner cachedAt={data?.cachedAt} onRefresh={reload} />
       </View>
 
       {error && (

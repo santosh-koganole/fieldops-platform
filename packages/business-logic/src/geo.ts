@@ -1,4 +1,4 @@
-import type { GeoPoint } from '@fieldops/shared-types';
+import type { GeoPoint, TaskAttachment } from '@fieldops/shared-types';
 
 const EARTH_RADIUS_KM = 6371;
 const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
@@ -31,4 +31,29 @@ export const ON_SITE_RADIUS_KM = 0.2;
 
 export function isOnSite(capturedAt: GeoPoint, taskLocation: GeoPoint): boolean {
   return haversineKm(capturedAt, taskLocation) <= ON_SITE_RADIUS_KM;
+}
+
+/**
+ * Without a network a GPS fix can take minutes, so a photo may carry an older position.
+ * Returns e.g. "12 min before photo", or null when both were taken within about a minute.
+ */
+export function formatLocationAge(capturedAt: string, locationAt: string | null | undefined): string | null {
+  if (!locationAt) return null;
+  const minutes = Math.round((Date.parse(capturedAt) - Date.parse(locationAt)) / 60_000);
+  if (Math.abs(minutes) <= 1) return null;
+  const gap = Math.abs(minutes);
+  const text = gap < 60 ? `${gap} min` : gap < 48 * 60 ? `${Math.round(gap / 60)} h` : `${Math.round(gap / 1440)} days`;
+  return `${text} ${minutes > 0 ? 'before' : 'after'} photo`;
+}
+
+/** Caption under a photo: "35 m from site ✓ on site". An older position can't prove the photo was taken on site. */
+export function describePhotoLocation(
+  photo: Pick<TaskAttachment, 'capturedAt' | 'location' | 'locationAt'>,
+  taskLocation: GeoPoint,
+): string {
+  if (!photo.location) return 'No location';
+  const distance = `${formatDistance(haversineKm(photo.location, taskLocation))} from site`;
+  const age = formatLocationAge(photo.capturedAt, photo.locationAt);
+  if (age) return `${distance} · GPS from ${age}`;
+  return isOnSite(photo.location, taskLocation) ? `${distance} ✓ on site` : distance;
 }

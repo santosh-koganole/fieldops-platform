@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type {
   Actor,
@@ -86,24 +86,40 @@ export class TaskService {
     return this.save(task, { assigneeId });
   }
 
-  /** Append-only, so no version check: two photos can't conflict. */
+  /**
+   * Append-only, so no version check: two photos can't conflict.
+   * Idempotent when the client sends an id: a replayed offline upload returns the task unchanged.
+   */
   async addAttachment(actor: Actor, id: string, input: UploadAttachmentRequest): Promise<Task> {
-    const task = await this.get(actor, id);
+    const isDuplicate = (t: Task) => input.id !== undefined && t.attachments.some((a) => a.id === input.id);
+    const before = await this.get(actor, id);
+    if (isDuplicate(before)) return before;
+
     const bytes = Buffer.from(input.dataBase64, 'base64');
     if (bytes.length === 0) throw new AppError('VALIDATION_ERROR', 'dataBase64 is empty or invalid');
 
     const fileName = `${randomUUID()}.${input.mimeType === 'image/png' ? 'png' : 'jpg'}`;
     await mkdir(this.uploadsDir, { recursive: true });
-    await writeFile(path.join(this.uploadsDir, fileName), bytes);
+    const filePath = path.join(this.uploadsDir, fileName);
+    await writeFile(filePath, bytes);
+
+    // Read again: another upload may have finished while the file was being written.
+    const task = await this.get(actor, id);
+    if (isDuplicate(task)) {
+      await rm(filePath, { force: true });
+      return task;
+    }
 
     const attachment: TaskAttachment = {
-      id: randomUUID(),
+      id: input.id ?? randomUUID(),
       taskId: task.id,
       url: `/uploads/${fileName}`,
       mimeType: input.mimeType,
       capturedAt: input.capturedAt,
       capturedBy: actor.id,
       location: input.location ?? null,
+      accuracy: input.accuracy ?? null,
+      locationAt: input.locationAt ?? null,
       note: input.note ?? null,
     };
     return this.save(task, { attachments: [...task.attachments, attachment] });

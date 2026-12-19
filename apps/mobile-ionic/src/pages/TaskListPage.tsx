@@ -1,4 +1,5 @@
 import { filterTasks, isOverdue, PRIORITY_LABEL, STATUS_LABEL } from '@fieldops/business-logic';
+import { withPendingStatus } from '@fieldops/offline-sync';
 import { TASK_PRIORITIES, TASK_STATUSES, type TaskPriority, type TaskStatus } from '@fieldops/shared-types';
 import {
   IonBackButton,
@@ -25,29 +26,33 @@ import { useMemo, useState } from 'react';
 import { PriorityBadge, StatusBadge } from '../components/badges';
 import { ErrorState } from '../components/ErrorState';
 import { useApi, useReloadOnReturn } from '../hooks/useApi';
-import { api } from '../services/api';
+import { useOffline, useReloadOnSync, useSyncState } from '../offline/OfflineContext';
+import { SyncBanner } from '../offline/SyncBanner';
 import { formatDateTime } from '../utils/format';
 
 type StatusFilter = TaskStatus | 'all';
 type PriorityFilter = TaskPriority | 'all';
 
 export default function TaskListPage() {
-  const { data, error, loading, reload } = useApi(() => api.tasks.list(), []);
+  const offline = useOffline();
+  const { items: queued } = useSyncState();
+  const { data, error, loading, reload } = useApi(() => offline.loadTasks(), [offline]);
   useReloadOnReturn(reload);
+  useReloadOnSync(reload);
 
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<StatusFilter>('all');
   const [priority, setPriority] = useState<PriorityFilter>('all');
 
-  // The same filterTasks() the server uses. Filtering locally means the list keeps working offline (Task 6).
+  // The same filterTasks() the server uses. Filtering locally means the list keeps working offline.
   const tasks = useMemo(
     () =>
-      filterTasks(data?.items ?? [], {
+      filterTasks((data?.data ?? []).map((t) => withPendingStatus(t, queued)), {
         search,
         status: status === 'all' ? undefined : status,
         priority: priority === 'all' ? undefined : priority,
       }),
-    [data, search, status, priority],
+    [data, queued, search, status, priority],
   );
 
   return (
@@ -102,6 +107,7 @@ export default function TaskListPage() {
           </IonSelect>
         </IonItem>
 
+        <SyncBanner cachedAt={data?.cachedAt} onRefresh={reload} />
         {error && <ErrorState error={error} onRetry={reload} />}
         {loading && !data && (
           <div className="ion-padding ion-text-center">

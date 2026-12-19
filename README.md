@@ -11,6 +11,7 @@ Three client apps that share one TypeScript core and one mock REST API, in an np
 | `packages/shared-types` | Types shared by the API and all apps | TypeScript |
 | `packages/business-logic` | Status rules, filters, dashboard stats, distance | TypeScript |
 | `packages/api-client` | HTTP client and error handling | axios |
+| `packages/offline-sync` | Saved tasks, queue of unsent changes, sync | TypeScript |
 
 ## Set up on a new machine
 
@@ -164,18 +165,42 @@ On Android 17, Expo Go also needs permission to reach the API on your PC. Run th
 adb shell pm grant host.exp.exponent android.permission.ACCESS_LOCAL_NETWORK
 ```
 
-**On a real phone,** with the phone and PC on the same Wi-Fi, use your PC's IP address and scan the QR code with Expo Go:
+**On a real phone:**
 
-```powershell
-$env:EXPO_PUBLIC_API_URL="http://<your-PC-IP>:4000/api/v1"; npm run dev:rn
-```
+1. Connect the phone and the PC to the same Wi-Fi or hotspot.
+2. Run `npm run dev:api` and `npm run dev:rn`.
+3. Scan the QR code with the Camera app (iPhone) or Expo Go (Android). Expo Go must support SDK 58.
+4. Allow Local Network, Camera and Location when asked.
+
+The app finds the PC's IP address by itself. If you change networks, restart `npm run dev:rn` and scan the new QR code. To use another server, set `EXPO_PUBLIC_API_URL` before starting.
 
 Port 8081 serves the app's code to Expo Go. It isn't a website, so a browser only shows JSON there.
+
+## Working offline
+
+The Ionic and React Native apps keep working without a network:
+
+- Tasks that were loaded before can still be opened.
+- Photos and status changes are saved on the phone first and marked "Waiting to sync". They are sent when the network returns, when the app is reopened, or with **Sync now**.
+- GPS needs no network, so photos still get a position. The first fix can take a minute or more. If only an older position is available, its age is shown.
+- If the server refuses a change, it stays on the phone with **Retry** and **Discard**.
+
+To try it:
+
+1. Sign in as a technician and open a task while online.
+2. Turn on airplane mode, with Wi-Fi off too.
+3. Take a photo. It shows "Waiting to sync".
+4. Turn the network back on. The photo is uploaded once, with its original time and position.
+
+In Expo Go, don't close the app while offline: it loads its code from the PC. An installed APK doesn't have this limit.
+
+Syncing runs only while the app is open. Map tiles, and the address, map and weather printed on photos, need a network.
 
 ## Useful commands
 
 ```powershell
 npm run typecheck                        # type-check every workspace
+npm test -w @fieldops/offline-sync       # offline sync tests
 adb emu geo fix 77.6245 12.9352          # set the emulator's GPS to Koramangala (longitude first)
 ```
 
@@ -186,6 +211,7 @@ adb emu geo fix 77.6245 12.9352          # set the emulator's GPS to Koramangala
 | "Cannot reach the server" or a timeout | Check that the API is running. On the emulator, also check the two rows below. |
 | Ionic Android app can't reach the API | Check `.env.android` exists, then run `android:run` again. It also grants the local network permission. |
 | React Native app can't reach the API | Run the `adb shell pm grant` command in section 4. |
+| Real phone can't connect | Open `http://<your-PC-IP>:4000/api/v1/health` in the phone's browser. If it doesn't load, check both are on the same network and Windows Firewall allows Node. If it loads, check Expo Go's Local Network permission and scan the current QR code. |
 | `JAVA_HOME is not set` | You ran `npx cap run` directly. Use `npm run android:run -w @fieldops/mobile-ionic`. |
 | `android platform has not been added yet` | You ran `npx cap` from the wrong folder. Run it from `apps/mobile-ionic`. Don't add the platform again. |
 | `Cannot find module '@fieldops/...'` | Run `npm install` from the repo root. |

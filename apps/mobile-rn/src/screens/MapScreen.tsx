@@ -8,6 +8,7 @@ import { Button, PriorityBadge, StatusBadge, styles } from '../components/ui';
 import { useApi, useReloadOnFocus } from '../hooks/useApi';
 import { useCurrentLocation } from '../hooks/useCurrentLocation';
 import type { ScreenProps } from '../navigation/types';
+import { useOffline, useReloadOnSync } from '../offline/OfflineContext';
 import { api } from '../services/api';
 import { colors, STATUS_HEX } from '../theme';
 
@@ -17,8 +18,10 @@ const BENGALURU = { latitude: 12.9716, longitude: 77.5946, latitudeDelta: 0.3, l
 export default function MapScreen({ navigation }: ScreenProps<'Map'>) {
   const user = useCurrentUser();
   // The server already scopes tasks to what this user may see.
-  const { data, error, reload } = useApi(() => api.tasks.list(), []);
+  const offline = useOffline();
+  const { data, error, reload } = useApi(() => offline.loadTasks(), [offline]);
   useReloadOnFocus(reload);
+  useReloadOnSync(reload);
   // Only managers see other people's tasks (and may list users), so only they need the assignee.
   const { data: users } = useApi(
     () => (user.role === 'manager' ? api.users.list() : Promise.resolve<User[]>([])),
@@ -31,15 +34,15 @@ export default function MapScreen({ navigation }: ScreenProps<'Map'>) {
   const mapRef = useRef<MapView>(null);
   const hasFitted = useRef(false);
 
-  const tasks = data?.items ?? [];
+  const tasks = data?.data ?? [];
   const selected = tasks.find((t) => t.id === selectedId);
 
   // Fit to the tasks once, not on every refresh (that would fight the user's panning).
   useEffect(() => {
-    if (!mapReady || hasFitted.current || !data?.items.length) return;
+    if (!mapReady || hasFitted.current || !data?.data.length) return;
     hasFitted.current = true;
     mapRef.current?.fitToCoordinates(
-      data.items.map((t) => t.location),
+      data.data.map((t) => t.location),
       { edgePadding: { top: 60, right: 60, bottom: 60, left: 60 }, animated: false },
     );
   }, [mapReady, data]);

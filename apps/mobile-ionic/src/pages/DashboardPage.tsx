@@ -17,6 +17,7 @@ import {
   IonText,
   IonTitle,
   IonToolbar,
+  useIonAlert,
 } from '@ionic/react';
 import { logOutOutline, mapOutline } from 'ionicons/icons';
 import { useAuth, useCurrentUser } from '../auth/AuthContext';
@@ -24,13 +25,28 @@ import { PRIORITY_COLOR, STATUS_COLOR } from '../components/badges';
 import { BarChart, StatCard } from '../components/charts';
 import { ErrorState } from '../components/ErrorState';
 import { useApi, useReloadOnReturn } from '../hooks/useApi';
-import { api } from '../services/api';
+import { useOffline, useReloadOnSync, useSyncState } from '../offline/OfflineContext';
+import { SyncBanner } from '../offline/SyncBanner';
 
 export default function DashboardPage() {
   const user = useCurrentUser();
   const { signOut } = useAuth();
-  const { data: stats, error, loading, reload } = useApi(() => api.dashboard.stats(), []);
+  const offline = useOffline();
+  const { items } = useSyncState();
+  const [presentAlert] = useIonAlert();
+  const { data, error, loading, reload } = useApi(() => offline.loadStats(), [offline]);
+  const stats = data?.data;
   useReloadOnReturn(reload);
+  useReloadOnSync(reload);
+
+  function handleSignOut() {
+    if (items.length === 0) return void signOut();
+    void presentAlert({
+      header: 'Changes not sent yet',
+      message: `${items.length} waiting on this phone. They stay here and are sent after you sign in again.`,
+      buttons: ['Cancel', { text: 'Sign out', handler: () => void signOut() }],
+    });
+  }
 
   return (
     <IonPage>
@@ -38,7 +54,7 @@ export default function DashboardPage() {
         <IonToolbar>
           <IonTitle>Dashboard</IonTitle>
           <IonButtons slot="end">
-            <IonButton aria-label="Sign out" onClick={() => void signOut()}>
+            <IonButton aria-label="Sign out" onClick={handleSignOut}>
               <IonIcon slot="icon-only" icon={logOutOutline} />
             </IonButton>
           </IonButtons>
@@ -56,6 +72,7 @@ export default function DashboardPage() {
             <p>{user.role === 'manager' ? 'All tasks across the team' : 'Tasks assigned to you'}</p>
           </IonText>
 
+          <SyncBanner cachedAt={data?.cachedAt} onRefresh={reload} />
           {error && <ErrorState error={error} onRetry={reload} />}
           {loading && !stats && (
             <div className="ion-text-center">

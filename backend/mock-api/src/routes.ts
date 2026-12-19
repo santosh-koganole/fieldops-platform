@@ -7,8 +7,10 @@ import type { TaskService } from './services/taskService';
 import { toPublicUser, type UserRepository } from './store/repositories';
 import {
   optionalGeoPoint,
+  optionalNonNegative,
   optionalOneOf,
   optionalString,
+  optionalUuid,
   requireIsoDate,
   requireLocation,
   requireOneOf,
@@ -108,10 +110,13 @@ export function createApiRouter({ auth, tasks, users }: Deps): Router {
   router.post('/tasks/:id/attachments', async (req, res) => {
     const body = req.body ?? {};
     const task = await tasks.addAttachment(currentActor(req), req.params.id, {
+      id: optionalUuid(body.id, 'id'),
       mimeType: requireOneOf(body.mimeType, ['image/jpeg', 'image/png'] as const, 'mimeType'),
       dataBase64: requireString(body.dataBase64, 'dataBase64', 15_000_000),
       capturedAt: requireIsoDate(body.capturedAt, 'capturedAt'),
       location: optionalGeoPoint(body.location, 'location'),
+      accuracy: optionalNonNegative(body.accuracy, 'accuracy'),
+      locationAt: body.locationAt == null ? null : requireIsoDate(body.locationAt, 'locationAt'),
       note: optionalString(body.note) ?? null,
     });
     res.status(201).json(task);

@@ -1,4 +1,4 @@
-import { formatCoordinates, formatDistance, haversineKm, isOnSite } from '@fieldops/business-logic';
+import { describePhotoLocation, formatCoordinates } from '@fieldops/business-logic';
 import type { Task, TaskAttachment } from '@fieldops/shared-types';
 import { useEffect, useRef, useState } from 'react';
 import { config } from '../config';
@@ -34,16 +34,13 @@ function PhotoCaption({ photo, task }: { photo: TaskAttachment; task: Task }) {
     <figcaption className="muted small">
       {formatDateTime(photo.capturedAt)} · {userName(photo.capturedBy)}
       <br />
-      {photo.location ? (
+      {photo.location && (
         <>
           {formatCoordinates(photo.location)}
           <br />
-          {formatDistance(haversineKm(photo.location, task.location))} from site
-          {isOnSite(photo.location, task.location) && ' ✓ on site'}
         </>
-      ) : (
-        'No location'
       )}
+      {describePhotoLocation(photo, task.location)}
     </figcaption>
   );
 }

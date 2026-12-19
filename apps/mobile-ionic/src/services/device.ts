@@ -1,6 +1,7 @@
 import { Camera } from '@capacitor/camera';
 import { Capacitor } from '@capacitor/core';
-import { Geolocation } from '@capacitor/geolocation';
+import { Geolocation, type Position } from '@capacitor/geolocation';
+import { Network } from '@capacitor/network';
 import type { GeoPoint } from '@fieldops/shared-types';
 
 /**
@@ -12,12 +13,28 @@ import type { GeoPoint } from '@fieldops/shared-types';
 export interface DeviceLocation extends GeoPoint {
   /** Radius of uncertainty, in metres. */
   accuracy: number;
+  /** When the position was measured (ISO-8601). */
+  at: string;
 }
 
 export class DeviceError extends Error {}
 
-/** By default a fix up to a minute old is fine and returns instantly. Pass 0 to force a new reading. */
-export async function getCurrentLocation(maximumAge = 60_000): Promise<DeviceLocation> {
+let lastFix: DeviceLocation | null = null;
+
+/** The most recent position seen since the app started, however old. */
+export const getLastFix = () => lastFix;
+
+function toFix({ coords, timestamp }: Position): DeviceLocation {
+  lastFix = {
+    latitude: coords.latitude,
+    longitude: coords.longitude,
+    accuracy: coords.accuracy,
+    at: new Date(timestamp).toISOString(),
+  };
+  return lastFix;
+}
+
+async function ensureLocationPermission(): Promise<void> {
   // On the web, the browser shows its own prompt and requestPermissions() is not implemented.
   if (Capacitor.isNativePlatform()) {
     let status = await Geolocation.checkPermissions();
@@ -28,18 +45,50 @@ export async function getCurrentLocation(maximumAge = 60_000): Promise<DeviceLoc
       throw new DeviceError('Location permission denied. Enable it in Settings > Apps > FieldOps > Permissions.');
     }
   }
+}
 
+/** Reports every new position until the returned function is called. */
+export async function watchLocation(onFix: (fix: DeviceLocation) => void): Promise<() => void> {
+  await ensureLocationPermission();
+  const id = await Geolocation.watchPosition(
+    { enableHighAccuracy: true, timeout: OFFLINE_FIX_TIMEOUT_MS, interval: 5_000 },
+    (position) => position && onFix(toFix(position)),
+  );
+  return () => void Geolocation.clearWatch({ id });
+}
+
+const FIX_TIMEOUT_MS = 15_000;
+/** GPS needs no network, but without one the phone can't download satellite positions and takes much longer. */
+const OFFLINE_FIX_TIMEOUT_MS = 60_000;
+const RECENT_FIX_MS = 30_000;
+const GOOD_ACCURACY_M = 50;
+
+/**
+ * The position for a photo just taken. Never fails: returns a fresh fix, else the last known one
+ * (its age is stored and shown), else null.
+ */
+export async function getPhotoLocation(): Promise<DeviceLocation | null> {
+  if (lastFix && lastFix.accuracy <= GOOD_ACCURACY_M && Date.now() - Date.parse(lastFix.at) < RECENT_FIX_MS) {
+    return lastFix;
+  }
+  try {
+    const { connected } = await Network.getStatus();
+    return await getCurrentLocation(0, connected ? FIX_TIMEOUT_MS : OFFLINE_FIX_TIMEOUT_MS);
+  } catch {
+    return lastFix;
+  }
+}
+
+/** By default a fix up to a minute old is fine and returns instantly. Pass 0 to force a new reading. */
+export async function getCurrentLocation(maximumAge = 60_000, timeout = FIX_TIMEOUT_MS): Promise<DeviceLocation> {
+  await ensureLocationPermission();
   try {
     const position = await Geolocation.getCurrentPosition({
       enableHighAccuracy: true,
-      timeout: 15_000,
+      timeout,
       maximumAge,
     });
-    return {
-      latitude: position.coords.latitude,
-      longitude: position.coords.longitude,
-      accuracy: position.coords.accuracy,
-    };
+    return toFix(position);
   } catch (e) {
     // Browsers reject with a GeolocationPositionError, which has a message but is not an Error.
     const message = (e as { message?: string } | null)?.message || String(e);

@@ -1,15 +1,16 @@
 import { toApiError } from '@fieldops/api-client';
 import {
   ALLOWED_TRANSITIONS,
+  describePhotoLocation,
   formatCoordinates,
   formatDistance,
   hasStatusPermission,
   haversineKm,
-  isOnSite,
   isOverdue,
   isTerminalStatus,
   STATUS_LABEL,
 } from '@fieldops/business-logic';
+import { withPendingStatus, type PhotoItem } from '@fieldops/offline-sync';
 import type { Task, User } from '@fieldops/shared-types';
 import { useMemo, useState } from 'react';
 import {
@@ -31,9 +32,12 @@ import { useCurrentUser } from '../auth/AuthContext';
 import { Badge, Button, ErrorState, PriorityBadge, StatusBadge, styles } from '../components/ui';
 import { usePhotoStamp } from '../components/PhotoStamp';
 import { useApi } from '../hooks/useApi';
-import { useCurrentLocation } from '../hooks/useCurrentLocation';
+import { useLiveLocation } from '../hooks/useCurrentLocation';
 import type { ScreenProps } from '../navigation/types';
+import { useOffline, useReloadOnSync, useSyncState } from '../offline/OfflineContext';
+import { FailedStatusChanges, PendingPhoto, SyncBanner } from '../offline/OfflineViews';
 import { api } from '../services/api';
+import { getLastFix, getPhotoLocation } from '../services/location';
 import { colors, STATUS_HEX } from '../theme';
 import { formatDateTime } from '../utils/format';
 
@@ -45,12 +49,19 @@ function notify(message: string) {
 export default function TaskDetailScreen({ route }: ScreenProps<'TaskDetail'>) {
   const { id } = route.params;
   const user = useCurrentUser();
-  const { data: task, error, loading, reload, setData } = useApi(() => api.tasks.get(id), [id]);
+  const offline = useOffline();
+  const { data, error, loading, reload, setData } = useApi(() => offline.loadTask(id), [offline, id]);
+  useReloadOnSync(reload);
+  const { items } = useSyncState();
+  const queued = useMemo(() => items.filter((i) => i.taskId === id), [items, id]);
+  const pendingPhotos = queued.filter((i): i is PhotoItem => i.type === 'photo');
+  // The server's copy plus the user's own status change that is still queued.
+  const task = data && withPendingStatus(data.data, queued);
   const { data: users } = useApi(
     () => (user.role === 'manager' ? api.users.list() : Promise.resolve<User[]>([])),
     [user.role],
   );
-  const { location: me, locate } = useCurrentLocation();
+  const me = useLiveLocation();
   const { stamp, stampView } = usePhotoStamp();
   const [saving, setSaving] = useState(false);
   const [expandedPhoto, setExpandedPhoto] = useState<string | null>(null);
@@ -59,16 +70,18 @@ export default function TaskDetailScreen({ route }: ScreenProps<'TaskDetail'>) {
   // Shared rules decide which buttons appear. The server enforces the same rules.
   const nextStatuses = task ? ALLOWED_TRANSITIONS[task.status].filter((to) => hasStatusPermission(user, task, to)) : [];
 
-  async function mutate(action: () => Promise<Task>, successMessage: string) {
+  /** The action returns null when the change was queued because the server can't be reached. */
+  async function mutate(action: () => Promise<Task | null>, successMessage: string) {
     setSaving(true);
     try {
-      setData(await action());
-      notify(successMessage);
+      const updated = await action();
+      if (updated) setData({ data: updated, cachedAt: null });
+      notify(updated ? successMessage : 'Saved on this phone. It will sync when you are online.');
     } catch (e) {
       const err = toApiError(e);
       if (err.conflict) {
         // Optimistic concurrency (HTTP 409): show the server's version and let the user decide again.
-        setData(err.conflict.serverTask);
+        setData({ data: err.conflict.serverTask, cachedAt: null });
         Alert.alert('Task was updated', 'Someone else changed this task. You are now seeing the latest version. Please try again.');
       } else {
         Alert.alert('Could not save', err.message);
@@ -79,30 +92,32 @@ export default function TaskDetailScreen({ route }: ScreenProps<'TaskDetail'>) {
   }
 
   async function handleTakePhoto(t: Task) {
-    let photo;
     try {
-      photo = await capturePhoto();
-    } catch (e) {
-      Alert.alert('Camera', e instanceof Error ? e.message : String(e));
-      return;
-    }
-    if (!photo) return; // user cancelled
+      const photo = await capturePhoto();
+      if (!photo) return; // user cancelled
 
-    // Tag with a fresh GPS fix as proof of work. A missing fix must not block the upload.
-    const capturedAt = new Date();
-    setSaving(true); // GPS and the stamp can take several seconds; mutate() clears this
-    const fix = await locate();
-    const location = fix ? { latitude: fix.latitude, longitude: fix.longitude } : null;
-    const { mimeType } = photo;
-    // If stamping fails, upload the plain photo: the location is still stored with it.
-    const dataBase64 = await stamp(photo, capturedAt, fix).catch(() => photo.dataBase64);
-    await mutate(
-      () => api.tasks.addAttachment(t.id, { mimeType, dataBase64, capturedAt: capturedAt.toISOString(), location }),
-      location ? 'Photo uploaded' : 'Photo uploaded without location',
-    );
+      // Save first. From here on, no network, no GPS or a closed app can't lose the photo.
+      const capturedAt = new Date();
+      const { mimeType, dataBase64 } = photo;
+      const photoId = await offline.addPhoto({
+        taskId: t.id,
+        mimeType,
+        dataBase64,
+        capturedAt: capturedAt.toISOString(),
+        fix: getLastFix(),
+      });
+
+      // Then add proof of work: the position now, not where the phone is when it syncs.
+      const fix = await getPhotoLocation();
+      // If stamping fails, send the plain photo: the position is still stored with it.
+      const stampedBase64 = await stamp(photo, capturedAt, fix).catch(() => undefined);
+      await offline.finishPhoto(photoId, { stampedBase64, fix });
+    } catch (e) {
+      Alert.alert('Photo', e instanceof Error ? e.message : String(e));
+    }
   }
 
-  if (error) {
+  if (error && !task) {
     return (
       <View style={styles.screen}>
         <ErrorState error={error} onRetry={() => void reload()} />
@@ -122,6 +137,8 @@ export default function TaskDetailScreen({ route }: ScreenProps<'TaskDetail'>) {
     <View style={{ flex: 1 }}>
       {stampView}
       <ScrollView contentContainerStyle={styles.screen}>
+        <SyncBanner cachedAt={data?.cachedAt} onRefresh={reload} />
+        {error && <ErrorState error={error} onRetry={() => void reload()} />}
         <Text style={styles.h1}>{task.title}</Text>
         <View style={styles.row}>
           <StatusBadge status={task.status} />
@@ -149,6 +166,7 @@ export default function TaskDetailScreen({ route }: ScreenProps<'TaskDetail'>) {
           />
         </View>
 
+        <FailedStatusChanges items={queued} />
         {nextStatuses.length > 0 && (
           <>
             <Text style={styles.h2}>Update status</Text>
@@ -161,7 +179,7 @@ export default function TaskDetailScreen({ route }: ScreenProps<'TaskDetail'>) {
                     disabled={saving}
                     onPress={() =>
                       void mutate(
-                        () => api.tasks.updateStatus(task.id, { status: to, version: task.version }),
+                        () => offline.updateStatus(task, to),
                         `Marked as ${STATUS_LABEL[to]}`,
                       )
                     }
@@ -198,7 +216,7 @@ export default function TaskDetailScreen({ route }: ScreenProps<'TaskDetail'>) {
           </>
         )}
 
-        <Text style={styles.h2}>Photos ({task.attachments.length})</Text>
+        <Text style={styles.h2}>Photos ({task.attachments.length + pendingPhotos.length})</Text>
         <View style={local.photoGrid}>
           {task.attachments.map((a) => (
             <View key={a.id} style={a.id === expandedPhoto ? local.photoExpanded : local.photo}>
@@ -214,18 +232,15 @@ export default function TaskDetailScreen({ route }: ScreenProps<'TaskDetail'>) {
               </Pressable>
               <Text style={styles.muted}>{formatDateTime(a.capturedAt)}</Text>
               {a.location && <Text style={styles.muted}>{formatCoordinates(a.location)}</Text>}
-              <Text style={styles.muted}>
-                {a.location
-                  ? `${formatDistance(haversineKm(a.location, task.location))} from site${
-                      isOnSite(a.location, task.location) ? ' ✓ on site' : ''
-                    }`
-                  : 'No location'}
-              </Text>
+              <Text style={styles.muted}>{describePhotoLocation(a, task.location)}</Text>
             </View>
+          ))}
+          {pendingPhotos.map((item) => (
+            <PendingPhoto key={item.id} item={item} task={task} style={local.photo} imageStyle={local.photoImage} />
           ))}
         </View>
         {!isTerminalStatus(task.status) && (
-          <Button title="Take photo" variant="outline" loading={saving} onPress={() => void handleTakePhoto(task)} />
+          <Button title="Take photo" variant="outline" disabled={saving} onPress={() => void handleTakePhoto(task)} />
         )}
       </ScrollView>
     </View>

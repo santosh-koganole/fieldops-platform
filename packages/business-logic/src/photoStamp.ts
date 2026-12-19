@@ -1,5 +1,5 @@
 import type { GeoPoint } from '@fieldops/shared-types';
-import { formatCoordinates } from './geo';
+import { formatCoordinates, formatLocationAge } from './geo';
 
 /**
  * Content of the proof-of-work strip printed on photos: map, address, coordinates, time, weather.
@@ -12,6 +12,8 @@ import { formatCoordinates } from './geo';
 export interface StampLocation extends GeoPoint {
   /** Radius of uncertainty in metres, if the device reports one. */
   accuracy: number | null;
+  /** When the position was measured (ISO-8601). */
+  at: string;
 }
 
 // ---------- Map ----------
@@ -141,6 +143,8 @@ export function stampRows(capturedAt: Date, location: StampLocation | null, addr
     bold: false,
     maxLines: 1,
   });
+  const age = location && formatLocationAge(capturedAt.toISOString(), location.at);
+  if (age) rows.push({ text: `GPS position from ${age}`, size: 0.085, bold: false, maxLines: 1 });
   rows.push({ text: formatStampTime(capturedAt), size: 0.1, bold: false, maxLines: 1 });
   return rows;
 }

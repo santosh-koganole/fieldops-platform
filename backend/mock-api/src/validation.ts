@@ -29,6 +29,20 @@ export function requireIsoDate(value: unknown, field: string): string {
   return new Date(value).toISOString();
 }
 
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+export function optionalUuid(value: unknown, field: string): string | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== 'string' || !UUID.test(value)) throw invalid(`${field} must be a UUID`);
+  return value.toLowerCase();
+}
+
+export function optionalNonNegative(value: unknown, field: string): number | null {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) throw invalid(`${field} must be zero or more`);
+  return value;
+}
+
 export function requireVersion(value: unknown): number {
   if (typeof value !== 'number' || !Number.isInteger(value) || value < 1) {
     throw invalid('version must be a positive integer');

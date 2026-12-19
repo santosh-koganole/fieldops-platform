@@ -37,6 +37,10 @@ export interface TaskAttachment {
   capturedAt: string; // ISO-8601
   capturedBy: string; // user id
   location: GeoPoint | null;
+  /** Radius of uncertainty of `location`, in metres. */
+  accuracy?: number | null;
+  /** When the GPS fix was taken. Can be earlier than capturedAt if only an older fix was available. */
+  locationAt?: string | null;
   note: string | null;
 }
 
@@ -104,10 +108,14 @@ export interface AssignTaskRequest {
 }
 
 export interface UploadAttachmentRequest {
+  /** Created by the client (UUID). Sending the same id again does not add a second photo, so retries are safe. */
+  id?: string;
   mimeType: 'image/jpeg' | 'image/png';
   dataBase64: string;
   capturedAt: string;
   location?: GeoPoint | null;
+  accuracy?: number | null;
+  locationAt?: string | null;
   note?: string | null;
 }
 

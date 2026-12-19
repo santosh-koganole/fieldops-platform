@@ -70,6 +70,7 @@ interface Job {
 /** Render `stampView` anywhere on the screen (it is invisible), then call stamp(). Returns base64 JPEG. */
 export function usePhotoStamp() {
   const [job, setJob] = useState<Job | null>(null);
+  const last = useRef<Promise<unknown>>(Promise.resolve());
 
   const stamp = useCallback(async (photo: CapturedPhoto, capturedAt: Date, location: StampLocation | null) => {
     const [map, details] = location
@@ -79,17 +80,23 @@ export function usePhotoStamp() {
         ])
       : [null, null];
 
-    let timer: ReturnType<typeof setTimeout>;
-    return new Promise<string>((resolve, reject) => {
-      timer = setTimeout(() => reject(new Error('Timed out stamping the photo')), RENDER_TIMEOUT_MS);
-      setJob({ photo, capturedAt, location, map, details, resolve, reject });
-    }).finally(() => {
-      clearTimeout(timer);
-      setJob(null);
-    });
+    const render = () => {
+      let timer: ReturnType<typeof setTimeout>;
+      return new Promise<string>((resolve, reject) => {
+        timer = setTimeout(() => reject(new Error('Timed out stamping the photo')), RENDER_TIMEOUT_MS);
+        setJob({ photo, capturedAt, location, map, details, resolve, reject });
+      }).finally(() => {
+        clearTimeout(timer);
+        setJob(null);
+      });
+    };
+    // There is one off-screen view, so photos taken in quick succession take turns.
+    const result = last.current.then(render);
+    last.current = result.catch(() => {});
+    return result;
   }, []);
 
-  return { stamp, stampView: job && <StampView job={job} /> };
+  return { stamp, stampView: job && <StampView key={job.photo.uri} job={job} /> };
 }
 
 function StampView({ job }: { job: Job }) {

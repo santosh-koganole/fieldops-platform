@@ -2,6 +2,7 @@ import { IonApp, IonRouterOutlet, IonSpinner, setupIonicReact } from '@ionic/rea
 import { IonReactRouter } from '@ionic/react-router';
 import { Navigate, Route } from 'react-router-dom';
 import { AuthProvider, useAuth } from './auth/AuthContext';
+import { OfflineProvider } from './offline/OfflineContext';
 import DashboardPage from './pages/DashboardPage';
 import LoginPage from './pages/LoginPage';
 import MapPage from './pages/MapPage';
@@ -29,13 +30,15 @@ function AppRoutes() {
   return (
     <IonReactRouter>
       {status === 'signedIn' ? (
-        <IonRouterOutlet key="private">
-          <Route path="/dashboard" element={<DashboardPage />} />
-          <Route path="/tasks" element={<TaskListPage />} />
-          <Route path="/tasks/:id" element={<TaskDetailPage />} />
-          <Route path="/map" element={<MapPage />} />
-          <Route path="*" element={<Navigate to="/dashboard" replace />} />
-        </IonRouterOutlet>
+        <OfflineProvider>
+          <IonRouterOutlet key="private">
+            <Route path="/dashboard" element={<DashboardPage />} />
+            <Route path="/tasks" element={<TaskListPage />} />
+            <Route path="/tasks/:id" element={<TaskDetailPage />} />
+            <Route path="/map" element={<MapPage />} />
+            <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          </IonRouterOutlet>
+        </OfflineProvider>
       ) : (
         <IonRouterOutlet key="public">
           <Route path="/login" element={<LoginPage />} />

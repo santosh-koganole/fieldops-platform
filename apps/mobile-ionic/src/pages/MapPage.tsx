@@ -22,14 +22,17 @@ import { PriorityBadge, StatusBadge } from '../components/badges';
 import { STATUS_HEX, TaskMap } from '../components/TaskMap';
 import { useApi, useReloadOnReturn } from '../hooks/useApi';
 import { useCurrentLocation } from '../hooks/useCurrentLocation';
+import { useOffline, useReloadOnSync } from '../offline/OfflineContext';
 import { api } from '../services/api';
 
 export default function MapPage() {
   const router = useIonRouter();
   const user = useCurrentUser();
   // The server already scopes tasks to what this user may see.
-  const { data, error, reload } = useApi(() => api.tasks.list(), []);
+  const offline = useOffline();
+  const { data, error, reload } = useApi(() => offline.loadTasks(), [offline]);
   useReloadOnReturn(reload);
+  useReloadOnSync(reload);
   // Only managers see other people's tasks (and may list users), so only they need the assignee.
   const { data: users } = useApi(
     () => (user.role === 'manager' ? api.users.list() : Promise.resolve<User[]>([])),
@@ -39,7 +42,7 @@ export default function MapPage() {
   const [selected, setSelected] = useState<Task | null>(null);
   const [recenterKey, setRecenterKey] = useState(0);
 
-  const tasks = data?.items ?? [];
+  const tasks = data?.data ?? [];
   // Keep the card in step with refreshed data.
   const selectedTask = selected ? (tasks.find((t) => t.id === selected.id) ?? selected) : null;
 

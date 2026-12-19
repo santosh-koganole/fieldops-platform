@@ -5,14 +5,18 @@ import { useCurrentUser } from '../auth/AuthContext';
 import { BarChart, Button, ErrorState, StatCard, styles } from '../components/ui';
 import { useApi, useReloadOnFocus } from '../hooks/useApi';
 import type { ScreenProps } from '../navigation/types';
-import { api } from '../services/api';
+import { useOffline, useReloadOnSync } from '../offline/OfflineContext';
+import { SyncBanner } from '../offline/OfflineViews';
 import { colors, PRIORITY_HEX, STATUS_HEX } from '../theme';
 
 export default function DashboardScreen({ navigation }: ScreenProps<'Dashboard'>) {
   const user = useCurrentUser();
   // Same endpoint and DashboardStats type as the Ionic and Electron dashboards.
-  const { data: stats, error, loading, reload } = useApi(() => api.dashboard.stats(), []);
+  const offline = useOffline();
+  const { data, error, loading, reload } = useApi(() => offline.loadStats(), [offline]);
+  const stats = data?.data;
   useReloadOnFocus(reload);
+  useReloadOnSync(reload);
 
   return (
     <ScrollView
@@ -22,6 +26,7 @@ export default function DashboardScreen({ navigation }: ScreenProps<'Dashboard'>
       <Text style={styles.h1}>Hello, {user.name}</Text>
       <Text style={styles.muted}>{user.role === 'manager' ? 'All tasks across the team' : 'Tasks assigned to you'}</Text>
 
+      <SyncBanner cachedAt={data?.cachedAt} onRefresh={reload} />
       {error && <ErrorState error={error} onRetry={() => void reload()} />}
       {loading && !stats && <ActivityIndicator style={{ marginTop: 24 }} />}
 

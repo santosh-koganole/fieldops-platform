@@ -1,17 +1,6 @@
 import type { StampLocation } from '@fieldops/business-logic';
-import * as Location from 'expo-location';
 import { useCallback, useEffect, useState } from 'react';
-
-const TIMEOUT_MS = 15_000;
-
-/** expo-location has no timeout of its own, and indoors a GPS fix may never arrive. */
-function withTimeout<T>(promise: Promise<T>): Promise<T> {
-  let timer: ReturnType<typeof setTimeout>;
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error('Timed out getting your location')), TIMEOUT_MS);
-  });
-  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
-}
+import { getCurrentLocation, watchLocation } from '../services/location';
 
 /**
  * expo-location version of the Ionic app's hook (which wrapped @capacitor/geolocation).
@@ -24,17 +13,7 @@ export function useCurrentLocation() {
   const locate = useCallback(async () => {
     setError(null);
     try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') {
-        setError('Location permission denied');
-        return null;
-      }
-      const position = await withTimeout(Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }));
-      const next = {
-        latitude: position.coords.latitude,
-        longitude: position.coords.longitude,
-        accuracy: position.coords.accuracy,
-      };
+      const next = await getCurrentLocation();
       setLocation(next);
       return next;
     } catch (e) {
@@ -48,4 +27,20 @@ export function useCurrentLocation() {
   }, [locate]);
 
   return { location, error, locate };
+}
+
+/**
+ * Keeps GPS running while the screen is open. Without a network the first fix can take minutes,
+ * so starting early means a position is usually ready by the time a photo is taken.
+ */
+export function useLiveLocation(): StampLocation | null {
+  const [location, setLocation] = useState<StampLocation | null>(null);
+
+  useEffect(() => {
+    // No permission or location off: the screen works without it, and the photo is marked "No location".
+    const stop = watchLocation(setLocation).catch(() => undefined);
+    return () => void stop.then((fn) => fn?.());
+  }, []);
+
+  return location;
 }
