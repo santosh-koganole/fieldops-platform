@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { useCurrentUser } from '../auth/AuthContext';
 import { api } from '../services/api';
 import { useTasks } from '../state/TasksContext';
+import { TaskPhotos } from './TaskPhotos';
 import { formatDateTime, PriorityPill, STATUS_COLOR, StatusPill } from './ui';
 
 type Notice = { kind: 'info' | 'error'; text: string };
@@ -124,6 +125,8 @@ export function TaskDetail({ task }: { task: Task }) {
           </select>
         </>
       )}
+
+      <TaskPhotos key={task.id} task={task} />
     </div>
   );
 }

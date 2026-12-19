@@ -1,13 +1,16 @@
 import { computeDashboardStats, PRIORITY_LABEL, STATUS_LABEL } from '@fieldops/business-logic';
 import { TASK_PRIORITIES, TASK_STATUSES } from '@fieldops/shared-types';
 import { useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useCurrentUser } from '../auth/AuthContext';
+import { TaskMap } from '../components/TaskMap';
 import { BarChart, PRIORITY_COLOR, STATUS_COLOR, StatCard } from '../components/ui';
 import { useTasks } from '../state/TasksContext';
 
 export default function DashboardPage() {
   const user = useCurrentUser();
-  const { tasks, loading } = useTasks();
+  const { tasks, loading, userName } = useTasks();
+  const navigate = useNavigate();
 
   // Stats are calculated locally with the SAME function the server's /dashboard/stats uses.
   // No extra request, and the dashboard updates the moment the task store changes.
@@ -32,6 +35,16 @@ export default function DashboardPage() {
         <StatCard label="Overdue" value={stats.overdue} color="#dc2626" />
         <StatCard label="Completion" value={`${Math.round(stats.completionRate * 100)}%`} />
       </div>
+
+      <section className="card">
+        <h3>Task locations</h3>
+        <TaskMap
+          tasks={tasks}
+          onSelect={(task) => navigate(`/tasks/${task.id}`)}
+          // Technicians only see their own tasks, so the name would tell them nothing.
+          userName={user.role === 'manager' ? userName : undefined}
+        />
+      </section>
 
       <div className="card-row">
         <section className="card">

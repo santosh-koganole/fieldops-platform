@@ -15,7 +15,7 @@ function contentSecurityPolicy(apiOrigin: string): Plugin {
         "default-src 'self'",
         `script-src 'self'${dev ? " 'unsafe-inline'" : ''}`,
         "style-src 'self' 'unsafe-inline'",
-        `img-src 'self' data: ${apiOrigin}`,
+        `img-src 'self' data: ${apiOrigin} https://tile.openstreetmap.org`,
         `connect-src 'self' ${apiOrigin}${dev ? ' ws://localhost:*' : ''}`,
         "object-src 'none'",
         "base-uri 'none'",
