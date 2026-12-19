@@ -5,3 +5,4 @@ export * from './labels';
 export * from './taskEvents';
 export * from './csv';
 export * from './geo';
+export * from './photoStamp';

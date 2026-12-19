@@ -7,11 +7,11 @@ export function useCurrentLocation(auto = true) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const locate = useCallback(async () => {
+  const locate = useCallback(async (maximumAge?: number) => {
     setLoading(true);
     setError(null);
     try {
-      const next = await getCurrentLocation();
+      const next = await getCurrentLocation(maximumAge);
       setLocation(next);
       return next;
     } catch (e) {

@@ -16,7 +16,8 @@ export interface DeviceLocation extends GeoPoint {
 
 export class DeviceError extends Error {}
 
-export async function getCurrentLocation(): Promise<DeviceLocation> {
+/** By default a fix up to a minute old is fine and returns instantly. Pass 0 to force a new reading. */
+export async function getCurrentLocation(maximumAge = 60_000): Promise<DeviceLocation> {
   // On the web, the browser shows its own prompt and requestPermissions() is not implemented.
   if (Capacitor.isNativePlatform()) {
     let status = await Geolocation.checkPermissions();
@@ -32,7 +33,7 @@ export async function getCurrentLocation(): Promise<DeviceLocation> {
     const position = await Geolocation.getCurrentPosition({
       enableHighAccuracy: true,
       timeout: 15_000,
-      maximumAge: 60_000, // a fix up to a minute old is fine and returns instantly
+      maximumAge,
     });
     return {
       latitude: position.coords.latitude,
@@ -57,10 +58,11 @@ export interface CapturedPhoto {
 const MAX_PHOTO_EDGE = 1280;
 
 /**
- * Opens the camera and returns a compressed JPEG, or null if the user cancels.
+ * Opens the camera and returns the photo, scaled down, or null if the user cancels.
+ * Encode it with toJpeg() once any stamping is done, so it is compressed only once.
  * Android uses the system camera app (an intent), so the app needs no CAMERA permission.
  */
-export async function capturePhoto(): Promise<CapturedPhoto | null> {
+export async function capturePhoto(): Promise<HTMLCanvasElement | null> {
   let webPath: string | undefined;
   try {
     const result = await Camera.takePhoto({
@@ -87,7 +89,10 @@ export async function capturePhoto(): Promise<CapturedPhoto | null> {
   canvas.height = Math.round(bitmap.height * scale);
   canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
+  return canvas;
+}
 
+export function toJpeg(canvas: HTMLCanvasElement): CapturedPhoto {
   const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
   return { mimeType: 'image/jpeg', dataBase64: dataUrl.slice(dataUrl.indexOf(',') + 1) };
 }

@@ -21,6 +21,11 @@ export function formatDistance(km: number): string {
   return km < 10 ? `${km.toFixed(1)} km` : `${Math.round(km)} km`;
 }
 
+/** "12.97160, 77.59460": 5 decimals is about 1 m, finer than phone GPS can measure. */
+export function formatCoordinates({ latitude, longitude }: GeoPoint): string {
+  return `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
+}
+
 /** Photos taken within this distance of the task count as "on site". */
 export const ON_SITE_RADIUS_KM = 0.2;
 

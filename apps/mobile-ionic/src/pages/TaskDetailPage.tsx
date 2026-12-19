@@ -1,6 +1,7 @@
 import { toApiError } from '@fieldops/api-client';
 import {
   ALLOWED_TRANSITIONS,
+  formatCoordinates,
   formatDistance,
   hasStatusPermission,
   haversineKm,
@@ -41,7 +42,8 @@ import { config } from '../config';
 import { useApi } from '../hooks/useApi';
 import { useCurrentLocation } from '../hooks/useCurrentLocation';
 import { api } from '../services/api';
-import { capturePhoto } from '../services/device';
+import { capturePhoto, toJpeg } from '../services/device';
+import { stampPhoto } from '../services/photoStamp';
 import { formatDateTime } from '../utils/format';
 
 export default function TaskDetailPage() {
@@ -53,6 +55,7 @@ export default function TaskDetailPage() {
     [user.role],
   );
   const [saving, setSaving] = useState(false);
+  const [expandedPhoto, setExpandedPhoto] = useState<string | null>(null);
   const [presentToast] = useIonToast();
   const [presentAlert] = useIonAlert();
   const { location: me, locate } = useCurrentLocation();
@@ -102,10 +105,15 @@ export default function TaskDetailPage() {
     if (!photo) return; // user cancelled
 
     // Tag with a fresh GPS fix as proof of work. A missing fix must not block the upload.
-    const fix = await locate();
+    const capturedAt = new Date();
+    setSaving(true); // GPS and the stamp can take several seconds; mutate() clears this
+    const fix = await locate(0);
     const location = fix ? { latitude: fix.latitude, longitude: fix.longitude } : null;
     await mutate(
-      () => api.tasks.addAttachment(t.id, { ...photo, capturedAt: new Date().toISOString(), location }),
+      async () => {
+        await stampPhoto(photo, capturedAt, fix);
+        return api.tasks.addAttachment(t.id, { ...toJpeg(photo), capturedAt: capturedAt.toISOString(), location });
+      },
       location ? 'Photo uploaded' : 'Photo uploaded without location',
     );
   }
@@ -232,11 +240,24 @@ export default function TaskDetailPage() {
             {task.attachments.length > 0 && (
               <div className="photo-grid">
                 {task.attachments.map((a) => (
-                  <figure key={a.id}>
-                    <RemoteImage src={config.serverOrigin + a.url} alt={a.note ?? 'Task photo'} />
+                  <figure key={a.id} className={a.id === expandedPhoto ? 'expanded' : undefined}>
+                    {/* Tap to enlarge: the stamped details are too small to read in the grid. */}
+                    <button
+                      type="button"
+                      aria-expanded={a.id === expandedPhoto}
+                      onClick={() => setExpandedPhoto(a.id === expandedPhoto ? null : a.id)}
+                    >
+                      <RemoteImage src={config.serverOrigin + a.url} alt={a.note ?? 'Task photo'} />
+                    </button>
                     <figcaption>
                       {formatDateTime(a.capturedAt)}
                       <br />
+                      {a.location && (
+                        <>
+                          {formatCoordinates(a.location)}
+                          <br />
+                        </>
+                      )}
                       {a.location
                         ? `${formatDistance(haversineKm(a.location, task.location))} from site${
                             isOnSite(a.location, task.location) ? ' ✓ on site' : ''
