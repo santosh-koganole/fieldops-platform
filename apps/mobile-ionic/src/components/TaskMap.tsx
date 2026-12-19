@@ -21,6 +21,8 @@ interface Props {
   onSelect: (task: Task) => void;
   /** Increment to fly to the current location. */
   recenterKey: number;
+  /** If given, marker labels also say who each task is assigned to. Must be a stable function. */
+  assigneeName?: (task: Task) => string;
 }
 
 /**
@@ -28,7 +30,7 @@ interface Props {
  * Bridge: create the map once in an effect, keep it in a ref, and sync layers when props change.
  * React never renders inside the map container.
  */
-export function TaskMap({ tasks, me, selectedId, onSelect, recenterKey }: Props) {
+export function TaskMap({ tasks, me, selectedId, onSelect, recenterKey, assigneeName }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const taskLayerRef = useRef<L.LayerGroup | null>(null);
@@ -73,6 +75,11 @@ export function TaskMap({ tasks, me, selectedId, onSelect, recenterKey }: Props)
 
     for (const task of tasks) {
       const selected = task.id === selectedId;
+      // An element, not a string: Leaflet would render a string as HTML.
+      const label = document.createElement('div');
+      label.className = 'map-label';
+      label.textContent = `${task.title} · ${STATUS_LABEL[task.status]}`;
+      if (assigneeName) label.textContent += `\nAssignee: ${assigneeName(task)}`;
       L.circleMarker([task.location.latitude, task.location.longitude], {
         radius: selected ? 12 : 9,
         color: selected ? '#111827' : '#ffffff',
@@ -80,7 +87,7 @@ export function TaskMap({ tasks, me, selectedId, onSelect, recenterKey }: Props)
         fillColor: STATUS_HEX[task.status],
         fillOpacity: 0.95,
       })
-        .bindTooltip(`${task.title} · ${STATUS_LABEL[task.status]}`)
+        .bindTooltip(label)
         .on('click', () => onSelectRef.current(task))
         .addTo(layer);
     }
@@ -91,7 +98,7 @@ export function TaskMap({ tasks, me, selectedId, onSelect, recenterKey }: Props)
       map.fitBounds(bounds, { padding: [40, 40], maxZoom: 15 });
       hasFittedRef.current = true;
     }
-  }, [tasks, selectedId]);
+  }, [tasks, selectedId, assigneeName]);
 
   // 3. Sync "my location".
   useEffect(() => {

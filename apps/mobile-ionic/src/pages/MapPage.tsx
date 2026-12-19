@@ -1,5 +1,5 @@
 import { formatDistance, haversineKm, STATUS_LABEL } from '@fieldops/business-logic';
-import { TASK_STATUSES, type Task } from '@fieldops/shared-types';
+import { TASK_STATUSES, type Task, type User } from '@fieldops/shared-types';
 import {
   IonBackButton,
   IonButton,
@@ -16,7 +16,8 @@ import {
   useIonRouter,
 } from '@ionic/react';
 import { closeOutline, locateOutline } from 'ionicons/icons';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
+import { useCurrentUser } from '../auth/AuthContext';
 import { PriorityBadge, StatusBadge } from '../components/badges';
 import { STATUS_HEX, TaskMap } from '../components/TaskMap';
 import { useApi, useReloadOnReturn } from '../hooks/useApi';
@@ -25,9 +26,15 @@ import { api } from '../services/api';
 
 export default function MapPage() {
   const router = useIonRouter();
+  const user = useCurrentUser();
   // The server already scopes tasks to what this user may see.
   const { data, error, reload } = useApi(() => api.tasks.list(), []);
   useReloadOnReturn(reload);
+  // Only managers see other people's tasks (and may list users), so only they need the assignee.
+  const { data: users } = useApi(
+    () => (user.role === 'manager' ? api.users.list() : Promise.resolve<User[]>([])),
+    [user.role],
+  );
   const { location: me, error: locationError, loading: locating, locate } = useCurrentLocation();
   const [selected, setSelected] = useState<Task | null>(null);
   const [recenterKey, setRecenterKey] = useState(0);
@@ -35,6 +42,15 @@ export default function MapPage() {
   const tasks = data?.items ?? [];
   // Keep the card in step with refreshed data.
   const selectedTask = selected ? (tasks.find((t) => t.id === selected.id) ?? selected) : null;
+
+  const assigneeName = useCallback(
+    (task: Task): string => {
+      if (!task.assigneeId) return 'Unassigned';
+      if (task.assigneeId === user.id) return 'You';
+      return users?.find((u) => u.id === task.assigneeId)?.name ?? task.assigneeId;
+    },
+    [users, user.id],
+  );
 
   async function handleLocate() {
     if (await locate()) setRecenterKey((k) => k + 1);
@@ -64,6 +80,7 @@ export default function MapPage() {
           selectedId={selectedTask?.id ?? null}
           onSelect={setSelected}
           recenterKey={recenterKey}
+          assigneeName={user.role === 'manager' ? assigneeName : undefined}
         />
 
         {(error || locationError) && (
@@ -92,6 +109,7 @@ export default function MapPage() {
                 <StatusBadge status={selectedTask.status} />
                 <PriorityBadge priority={selectedTask.priority} />
               </div>
+              {user.role === 'manager' && <p>Assignee: {assigneeName(selectedTask)}</p>}
               <p>{selectedTask.location.address}</p>
               {me && <p>{formatDistance(haversineKm(me, selectedTask.location))} away</p>}
               <IonButton expand="block" onClick={() => router.push(`/tasks/${selectedTask.id}`)}>

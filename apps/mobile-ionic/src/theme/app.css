@@ -16,7 +16,10 @@
 .badge-row { display: flex; gap: 6px; flex-wrap: wrap; }
 
 /* Map page. Leaflet panes use z-index up to 1000, so overlays sit above that. */
-.task-map { position: absolute; inset: 0; }
+/* !important: if Leaflet starts before the page is attached, it sets an inline position: relative, which collapses the map to zero height. */
+.task-map { position: absolute !important; inset: 0; }
+/* Title and assignee on separate lines. As wide as the text, wrapping only when space is short. */
+.map-label { width: max-content; max-width: min(360px, 60vw); white-space: pre-line; overflow-wrap: anywhere; }
 .map-legend {
   position: absolute; left: 8px; bottom: 8px; z-index: 1001;
   display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 10px; border-radius: 8px;

@@ -41,7 +41,8 @@ export async function getCurrentLocation(maximumAge = 60_000): Promise<DeviceLoc
       accuracy: position.coords.accuracy,
     };
   } catch (e) {
-    const message = e instanceof Error ? e.message : String(e);
+    // Browsers reject with a GeolocationPositionError, which has a message but is not an Error.
+    const message = (e as { message?: string } | null)?.message || String(e);
     throw new DeviceError(
       /location services|disabled/i.test(message)
         ? 'Location is turned off on this device.'
