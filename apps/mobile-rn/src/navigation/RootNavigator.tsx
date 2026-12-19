@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { useAuth } from '../auth/AuthContext';
 import DashboardScreen from '../screens/DashboardScreen';
 import LoginScreen from '../screens/LoginScreen';
+import MapScreen from '../screens/MapScreen';
 import TaskDetailScreen from '../screens/TaskDetailScreen';
 import TaskListScreen from '../screens/TaskListScreen';
 import { colors } from '../theme';
@@ -44,6 +45,7 @@ export function RootNavigator() {
             }}
           />
           <Stack.Screen name="Tasks" component={TaskListScreen} />
+          <Stack.Screen name="Map" component={MapScreen} />
           <Stack.Screen
             name="TaskDetail"
             component={TaskDetailScreen}

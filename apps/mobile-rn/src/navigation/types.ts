@@ -5,6 +5,7 @@ export type RootStackParamList = {
   Login: undefined;
   Dashboard: undefined;
   Tasks: undefined;
+  Map: undefined;
   TaskDetail: { id: string; title?: string };
 };
 

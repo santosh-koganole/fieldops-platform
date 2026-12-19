@@ -51,6 +51,7 @@ export default function DashboardScreen({ navigation }: ScreenProps<'Dashboard'>
       )}
 
       <Button title="View tasks" onPress={() => navigation.navigate('Tasks')} />
+      <Button title="Map" variant="outline" onPress={() => navigation.navigate('Map')} />
     </ScrollView>
   );
 }
